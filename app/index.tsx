@@ -1,39 +1,83 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
-import { Link } from 'expo-router';
+import { View, Text, FlatList, TextInput, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
 import { router } from 'expo-router';
+import { EventRow } from '../src/components/EventRow';
+import { useEvents } from '../src/hooks/useEvents';
+import { useSavedIds } from '../src/hooks/useSavedIds';
+import type { CampusEvent } from '../src/data/events';
 
-export default function HomeScreen() {
-  const [likes, setLikes] = useState(0);
+function openEvent(id: number) {
+  router.push(`/events/${id}`);
+}
+
+export default function EventsScreen() {
+  const { data, isPending, isError, error, refetch, isRefetching } = useEvents();
+  const { savedIds, toggleSaved } = useSavedIds();
+  const [searchText, setSearchText] = useState('');
+
+  const filteredEvents = (data || []).filter((e: CampusEvent) =>
+    e.title.toLowerCase().includes(searchText.toLowerCase())
+  );
+
+  if (isPending) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" />
+        <Text>Loading events.</Text>
+      </View>
+    );
+  }
+
+  if (isError) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.error}>Could not load events</Text>
+        <Text>{error.message}</Text>
+        <Pressable onPress={() => refetch()} style={styles.button}>
+          <Text style={styles.buttonText}>Try again</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Hello, World!</Text>
-      <Text style={styles.name}>Yerbol</Text>
-      <Text style={styles.likes}>Likes: {likes}</Text>
-      
-      <Pressable onPress={() => setLikes(likes + 1)} style={styles.button}>
-        <Text style={styles.buttonText}>Like</Text>
-      </Pressable>
+      <Text style={styles.hint}>Swipe or long-press an event to save it. Saved: {savedIds.length}</Text>
 
-      <Pressable onPress={() => router.push('/account')} style={styles.button}>
-        <Text style={styles.buttonText}>Account</Text>
-      </Pressable>
+      <TextInput
+        style={styles.searchInput}
+        placeholder="Search events"
+        placeholderTextColor="#999"
+        value={searchText}
+        onChangeText={setSearchText}
+      />
 
-      <Link href="/events" asChild>
-        <Pressable style={styles.button}>
-          <Text style={styles.buttonText}>Events</Text>
-        </Pressable>
-      </Link>
+      <FlatList
+        data={filteredEvents}
+        keyExtractor={(item) => String(item.id)}
+        refreshing={isRefetching}
+        onRefresh={() => refetch()}
+        renderItem={({ item }) => (
+          <EventRow
+            event={item}
+            saved={savedIds.includes(item.id)}
+            onOpen={openEvent}
+            onToggleSaved={toggleSaved}
+          />
+        )}
+        ListEmptyComponent={<Text style={styles.empty}>No events match.</Text>}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 32 },
-  name: { fontSize: 24, marginBottom: 20 },
-  likes: { fontSize: 20, marginBottom: 20 },
-  button: { backgroundColor: '#1d4ed8', paddingHorizontal: 32, paddingVertical: 16, borderRadius: 8, minHeight: 44, marginTop: 10 },
-  buttonText: { color: '#fff', fontSize: 18 },
+  container: { flex: 1, padding: 16 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  hint: { fontSize: 14, color: '#555', marginBottom: 8 },
+  error: { color: 'red', fontSize: 18, marginBottom: 8, fontWeight: 'bold' },
+  searchInput: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, marginBottom: 12, fontSize: 16 },
+  empty: { textAlign: 'center', marginTop: 20, color: '#777' },
+  button: { backgroundColor: '#1d4ed8', padding: 12, borderRadius: 8, marginTop: 16, minHeight: 44, alignItems: 'center' },
+  buttonText: { color: '#fff', fontWeight: 'bold' },
 });
