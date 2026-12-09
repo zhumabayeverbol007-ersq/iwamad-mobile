@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View, Pressable } from 'react-native';
 import { Link } from 'expo-router';
 import { router } from 'expo-router';
+const broken: number = 'text';
 
 export default function HomeScreen() {
   const [likes, setLikes] = useState(0);
